@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Prueba de fotos de obra</title>
+<meta name="claude:search" content="Prueba para saber si las fotos tomadas o escogidas desde un celular conservan fecha y ubicación. La persona toma o escoge fotos, les asigna ítem y descripción corta, y ve el pie de foto, el código y los datos leídos. Página sencilla en blanco, negro y naranja de señal de obra. Registro fotográfico, lector EXIF.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#161616,#f4f4f4);--soft:light-dark(#595959,#b8b8b8);--line:light-dark(#cfcfcf,#444);--sign:#ff7a00;--ok:light-dark(#0b6b35,#6fd79a);--no:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,Arial,sans-serif;overflow-x:clip}
+header,main{padding:24px max(16px,5vw)}
+header>*,main>*{max-width:900px;margin-inline:auto}
+textarea{min-height:130px}details{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:24px}summary{font-size:22px;font-weight:600;min-height:44px;cursor:pointer}details p{margin:4px 0 8px}
+header{background:var(--sign);color:#161616}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;font-weight:800;margin-block:0 8px}
+header p{margin-block:0 18px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.acts label{background:#161616;color:#fff;border-radius:6px;padding:14px;min-height:52px;text-align:center;font-weight:600;cursor:pointer}
+.acts label:focus-within,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #1467d8;outline-offset:2px}
+.acts input{position:absolute;opacity:0;width:1px;height:1px}
+h2{font-size:22px;line-height:1.2;margin-block:0 8px}
+#res p{margin:4px 0}
+#fotos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;margin-top:24px}
+figure{margin:0}figure img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--line)}
+figcaption small{font-size:14px;font-weight:400;color:var(--soft);overflow-wrap:anywhere}figcaption{padding:8px 0;font-weight:600;border-bottom:3px solid var(--sign)}
+.f{display:grid;gap:4px;margin-top:10px;font-size:15px}
+select,input[type=text],input[type=date],textarea{-webkit-appearance:none;appearance:none;width:100%;min-height:44px;font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 8px;margin:12px 0 0;font-size:15px}
+dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.ok{color:var(--ok);font-weight:600}.no{color:var(--no);font-weight:600}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border:2px solid var(--ink);border-radius:6px;background:none;color:var(--ink);margin-top:10px;cursor:pointer}
+#txt{white-space:pre-wrap;user-select:all;font-size:15px;color:var(--soft)}
+</style></head><body>
+<header><h1>Prueba de fotos de obra</h1>
+<p>Toma 2 fotos desde aquí y escoge 3 de la galería. Las fotos no se suben a ningún lado: se leen en tu celular.</p>
+<div class="acts">
+<label>Tomar foto<input id="cam" type="file" accept="image/*" capture="environment"></label>
+<label>Escoger de la galería<input id="gal" type="file" accept="image/*" multiple></label>
+</div></header>
+<main><details id="det"><summary>Ítems de la obra (<span id="ni"></span>)</summary>
+<p>Copia del Excel del presupuesto las columnas de ítem y descripción, y pégalas aquí. Una línea por ítem. Los tres que aparecen son ejemplos.</p>
+<label class="f" for="lista">Lista de ítems</label><textarea id="lista" spellcheck="false"></textarea>
+<button id="usar">Usar estos ítems</button><p id="avi" aria-live="polite"></p></details>
+<section id="res" aria-live="polite"><h2>Resultado</h2><p id="est">Todavía no hay fotos.</p><div id="txt"></div><button id="cop" hidden>Copiar resultado</button></section>
+<section id="fotos"></section></main>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),fotos=[];
+let items=[['1.2.1','Instalación de mezcla asfáltica'],['1.2.3','Instalación de subbase granular'],['1.3.4','Falla en losa, losa fracturada']];
+const cortas={};
+const leer=t=>t.split(/\r?\n/).map(l=>{const c=l.includes('\t')?l.split('\t'):(l.trim().match(/^(\S+)\s+(.+)$/)||[]).slice(1);return [(c[0]||'').trim().replace(/\.$/,''),(c[1]||'').trim()]}).filter(c=>/\d/.test(c[0])&&c[1]);
+try{const g=JSON.parse(localStorage.getItem('items-obra'));if(Array.isArray(g)&&g.length)items=g}catch(e){}
+const corta=k=>cortas[k]??(items.find(i=>i[0]===k)||['',''])[1];
+const p2=n=>String(n).padStart(2,'0');
+const dia=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const peso=b=>b>1e6?(b/1e6).toFixed(1).replace('.',',')+' MB':Math.round(b/1e3)+' KB';
+async function reducir(f){
+  const u=URL.createObjectURL(f);
+  try{
+    const im=new Image();im.src=u;await im.decode();
+    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+  }catch(e){return null}finally{URL.revokeObjectURL(u)}
+}
+async function agregar(f,origen){
+  let x={},err='';
+  try{if(!window.exifr)throw 0;x=await exifr.parse(f,{tiff:true,exif:true,gps:true})||{}}catch(e){err=window.exifr?'no se pudieron leer los datos':'no cargó el lector de datos'}
+  const chica=await reducir(f);
+  const d=x.DateTimeOriginal||x.CreateDate,fecha=d instanceof Date&&!isNaN(d)?d:null;
+  const o={n:fotos.length+1,origen,fecha,gps:Number.isFinite(x.latitude)&&Number.isFinite(x.longitude)?[x.latitude,x.longitude]:null,err,tipo:f.type||'desconocido',peso:f.size,chica,recibida:new Date(f.lastModified||Date.now())};
+  fotos.push(o);pintar(o);resumen();
+}
+function pintar(o){
+  const a=el('article'),fig=el('figure'),cap=el('figcaption');
+  if(o.chica){const im=el('img');im.src=URL.createObjectURL(o.chica);im.alt='Foto '+o.n;fig.append(im)}
+  fig.append(cap);
+  const l1=el('label','Ítem','f'),s=el('select');s.id='item'+o.n;l1.append(s);
+  const l2=el('label','Descripción corta','f'),t=el('input');t.type='text';t.id='desc'+o.n;l2.append(t);
+  const l3=el('label','Fecha de la foto','f'),q=el('input'),nota=el('span');q.type='date';q.id='fecha'+o.n;l3.append(q,nota);
+  q.value=o.fecha?dia(o.fecha):'';
+  const orig=q.value,hora=o.fecha?', '+p2(o.fecha.getHours())+':'+p2(o.fecha.getMinutes()):'';
+  const dl=el('dl'),fila=(k,v)=>{dl.append(el('dt',k),v)};
+  let g;if(o.gps){g=el('dd');const e=el('a',o.gps.map(v=>v.toFixed(5)).join(', '),'ok');e.href='https://www.google.com/maps?q='+o.gps.join(',');e.target='_blank';e.rel='noopener';g.append(e)}else g=el('dd',o.err||'La foto no la trae','no');
+  fila('Ubicación',g);
+  fila('Archivo',el('dd',o.tipo+', '+peso(o.peso)+(o.chica?'. Copia reducida: '+peso(o.chica.size):'')));
+  const act=()=>{
+    const [x,c]=!q.value?['no','La foto no trae fecha. Escríbela.']:q.value!==orig?['','Puesta por ti']:['ok','Leída de la foto'+hora];
+    nota.className=x;nota.textContent=c;
+    const k=s.value.split('.').map(p2).join('.')+'_'+(q.value||'SIN-FECHA')+'_'+String(o.n).padStart(3,'0');
+    cap.replaceChildren(el('div','Ítem '+s.value+'. '+t.value),el('small',k));
+  };
+  o.llenar=()=>{const v=s.value;s.replaceChildren(...items.map(i=>{const e=el('option',i[0]+' · '+i[1]);e.value=i[0];return e}));
+    if(v&&items.some(i=>i[0]===v))s.value=v;else t.value=corta(s.value);act()};
+  o.llenar();
+  s.addEventListener('change',()=>{t.value=corta(s.value);act()});
+  t.addEventListener('input',()=>{cortas[s.value]=t.value;act()});
+  q.addEventListener('input',act);
+  a.append(fig,l1,l2,l3,dl);$('fotos').prepend(a);
+}
+function resumen(){
+  const lin=['cámara','galería'].map(k=>{const v=fotos.filter(f=>f.origen===k);return v.length?`Desde ${k}: ${v.length} foto(s), ${v.filter(f=>f.fecha).length} con fecha, ${v.filter(f=>f.gps).length} con ubicación`:''}).filter(Boolean);
+  const e=[...new Set(fotos.map(f=>f.err).filter(Boolean))];if(e.length)lin.push('Error: '+e.join('; '));
+  const c=fotos.filter(f=>f.chica);if(c.length)lin.push('Peso medio de la copia reducida: '+peso(c.reduce((s,f)=>s+f.chica.size,0)/c.length));
+  $('est').textContent=fotos.length+' foto(s) leída(s).';$('txt').textContent=lin.join('\n');$('cop').hidden=false;
+}
+const lista=()=>{$('ni').textContent=items.length;$('lista').value=items.map(i=>i.join('\t')).join('\n')};lista();
+$('usar').addEventListener('click',()=>{
+  const n=leer($('lista').value),v=new Set(),rep=new Set(),un=n.filter(i=>v.has(i[0])?(rep.add(i[0]),false):v.add(i[0]));
+  if(!un.length){$('avi').textContent='No encontré ítems. Cada línea debe tener número y descripción.';return}
+  items=un;for(const k in cortas)delete cortas[k];try{localStorage.setItem('items-obra',JSON.stringify(items))}catch(e){}
+  lista();fotos.forEach(f=>f.llenar());
+  $('avi').textContent=items.length+' ítems listos.'+(rep.size?' Repetidos, dejé el primero: '+[...rep].join(', ')+'.':'');
+});
+let cola=Promise.resolve();
+for(const [id,o] of [['cam','cámara'],['gal','galería']])$(id).addEventListener('change',e=>{
+  const fs=[...e.target.files];e.target.value='';
+  if(fs.length)$('est').textContent='Leyendo…';
+  fs.forEach(f=>cola=cola.then(()=>agregar(f,o)).catch(()=>{$('est').textContent='Una foto no se pudo leer.'}));
+});
+$('cop').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('txt').textContent);$('cop').textContent='Copiado'}catch(e){$('cop').textContent='Mantén pulsado el texto para copiarlo'}setTimeout(()=>$('cop').textContent='Copiar resultado',2500)});
+}
+</script></body></html>
